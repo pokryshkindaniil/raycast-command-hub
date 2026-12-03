@@ -83,6 +83,62 @@ describe("configuration parsing", () => {
     expect(result.config.items).toHaveLength(1);
   });
 
+  it("keeps Favorites-only v1 items by creating one unique destination section", () => {
+    const raw = baseRaw({
+      version: 1,
+      sections: [{ id: "favorites", title: "Favorites", icon: "star", order: 0 }],
+      items: [
+        { id: "url", title: "Docs", type: "url", sectionId: "favorites", target: { url: "https://example.com" } },
+        { id: "file", title: "Notes", type: "file", sectionId: "favorites", target: { path: "/tmp/notes" } },
+      ],
+    });
+    const result = parse(raw);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.config.sections).toHaveLength(1);
+    expect(result.config.sections[0]?.id).toBe("migrated-items");
+    expect(result.config.items.map((item) => item.id)).toEqual(["url", "file"]);
+    expect(result.config.items.every((item) => item.sectionId === "migrated-items")).toBe(true);
+    expect(result.config.favorites).toHaveLength(2);
+    expect(parseConfigJson(serializeConfig(result.config)).ok).toBe(true);
+  });
+
+  it("does not append an existing migrated-items section twice", () => {
+    const result = parse(
+      baseRaw({
+        version: 1,
+        sections: [
+          { id: "migrated-items", title: "Custom", icon: "folder", order: 0 },
+          { id: "favorites", title: "Favorites", icon: "star", order: 1 },
+        ],
+        items: [
+          { id: "kept", title: "Existing", type: "url", sectionId: "migrated-items", target: { url: "https://a.example" } },
+          { id: "moved", title: "Moved", type: "url", sectionId: "favorites", target: { url: "https://b.example" } },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.config.sections.filter((section) => section.id === "migrated-items")).toHaveLength(1);
+    expect(result.config.items.map((item) => item.id)).toEqual(["kept", "moved"]);
+    expect(new Set(result.config.items.map((item) => item.id)).size).toBe(result.config.items.length);
+  });
+
+  it("leaves v1 data without a Favorites section intact and v2 reloads idempotently", () => {
+    const v1 = baseRaw({
+      version: 1,
+      sections: [{ id: "custom", title: "Custom", icon: "folder", order: 0 }],
+      items: [{ id: "item", title: "One", type: "url", sectionId: "custom", target: { url: "https://one.example" } }],
+    });
+    const first = parse(v1);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    const second = parseConfigJson(serializeConfig(first.config));
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.config).toEqual(first.config);
+  });
+
   it("rejects unsupported versions and malformed JSON", () => {
     const version = parse(baseRaw({ version: 3 }));
     expect(version.ok).toBe(false);

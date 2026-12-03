@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { launchItem, revealItem, type LaunchApi } from "../src/launch/open-item";
+import { launchItem, openCatalogEntry, revealItem, type LaunchApi } from "../src/launch/open-item";
 import { makeApplicationItem, makeUrlItem } from "./helpers";
 import type { Catalog } from "../src/domain/catalog";
 
@@ -76,6 +76,61 @@ describe("launch adapters", () => {
       ownerOrAuthorName: "acme",
     });
     expect(mocked.open).not.toHaveBeenCalled();
+  });
+
+  it("launches catalog Raycast commands as user initiated commands", async () => {
+    const command = {
+      id: "raycast/github/my-pull-requests",
+      ownerOrAuthor: "raycast",
+      extensionName: "github",
+      extensionTitle: "GitHub",
+      commandName: "my-pull-requests",
+      commandTitle: "My Pull Requests",
+      description: "",
+      extensionDescription: "",
+      categories: [],
+      manifestPath: "/tmp/github/manifest.json",
+    };
+    const mocked = api();
+    await openCatalogEntry(command, mocked);
+    expect(mocked.launchCommand).toHaveBeenCalledWith({
+      name: command.commandName,
+      type: "userInitiated",
+      extensionName: command.extensionName,
+      ownerOrAuthorName: command.ownerOrAuthor,
+    });
+    expect(mocked.open).not.toHaveBeenCalled();
+  });
+
+  it("keeps copied deeplinks with saved arguments", async () => {
+    const mocked = api();
+    const customLink = "raycast://extensions/acme/tools/run?argument1=value";
+    const item = {
+      ...makeUrlItem(),
+      type: "raycast-command",
+      target: {
+        ownerOrAuthor: "acme",
+        extensionName: "tools",
+        commandName: "run",
+        deeplink: customLink,
+      },
+    } as never;
+    await launchItem(item, catalog, mocked);
+    expect(mocked.open).toHaveBeenCalledWith(customLink);
+    expect(mocked.launchCommand).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a saved deeplink when the command is not in the catalog", async () => {
+    const mocked = api();
+    const link = "raycast://extensions/acme/tools/run";
+    const item = {
+      ...makeUrlItem(),
+      type: "raycast-command",
+      target: { ownerOrAuthor: "acme", extensionName: "tools", commandName: "run", deeplink: link },
+    } as never;
+    await launchItem(item, { ...catalog, commands: [] }, mocked);
+    expect(mocked.open).toHaveBeenCalledWith(link);
+    expect(mocked.launchCommand).not.toHaveBeenCalled();
   });
 
   it("reveals local targets and propagates Finder failures", async () => {

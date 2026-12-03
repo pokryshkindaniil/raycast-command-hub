@@ -63,7 +63,7 @@ export const Icon = {
 
 export const Action = {};
 export const ActionPanel = {};
-export const Alert = {};
+export const Alert = { ActionStyle: { Regular: "regular", Destructive: "destructive" } };
 export const Clipboard = {};
 export const Form = {};
 export const Keyboard = {};
