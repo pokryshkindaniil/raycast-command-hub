@@ -71,6 +71,8 @@ export const List = {};
 export const showInFinder = () => Promise.resolve();
 export const confirmAlert = () => Promise.resolve(true);
 export const open = () => Promise.resolve();
+export const launchCommand = () => Promise.resolve();
+export const LaunchType = { UserInitiated: "userInitiated", Background: "background" } as const;
 export const showToast = () => Promise.resolve();
 export const environment = { raycastVersion: "2.15.0", extensionName: "command-hub" };
 

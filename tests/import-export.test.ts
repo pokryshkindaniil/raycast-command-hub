@@ -20,9 +20,9 @@ describe("import/export operations", () => {
     expect(jsonOperation?.title).toMatch(/JSON/);
   });
 
-  it("marks only the reset operation as destructive", () => {
+  it("marks configuration replacement operations as destructive", () => {
     const destructiveIds = IMPORT_EXPORT_OPERATION_SPECS.filter((operation) => operation.destructive).map((o) => o.id);
-    expect(destructiveIds).toEqual(["reset-defaults"]);
+    expect(destructiveIds).toEqual(["import-clipboard", "reset-defaults"]);
   });
 
   it("gives every operation a subtitle that explains what it does", () => {

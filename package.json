@@ -1,6 +1,5 @@
 {
   "$schema": "https://www.raycast.com/schemas/extension.json",
-  "version": "0.3.0",
   "name": "command-hub",
   "title": "Command Hub",
   "description": "Organize applications, Raycast commands, script commands, links and files into your own sections.",

@@ -18,6 +18,7 @@ const api = (): LaunchApi => ({
   closeMainWindow: vi.fn(async () => undefined),
   open: vi.fn(async () => undefined),
   showInFinder: vi.fn(async () => undefined),
+  launchCommand: vi.fn(async () => undefined),
 });
 
 describe("launch adapters", () => {
@@ -43,6 +44,25 @@ describe("launch adapters", () => {
       throw new Error("open failed");
     });
     await expect(launchItem(makeUrlItem(), catalog, mocked)).rejects.toThrow("open failed");
+  });
+
+  it("launches installed Raycast commands through launchCommand", async () => {
+    catalog.commands.push({
+      id: "acme/tools/run",
+      ownerOrAuthor: "acme",
+      extensionName: "tools",
+      extensionTitle: "Tools",
+      commandName: "run",
+      commandTitle: "Run",
+      description: "",
+      extensionDescription: "",
+      categories: [],
+      manifestPath: "/tmp/tools/manifest.json",
+    });
+    const mocked = api();
+    await launchItem({ ...makeUrlItem(), type: "raycast-command", target: { ownerOrAuthor: "acme", extensionName: "tools", commandName: "run" } } as never, catalog, mocked);
+    expect(mocked.launchCommand).toHaveBeenCalledWith({ name: "run", type: "userInitiated", extensionName: "tools", ownerOrAuthorName: "acme" });
+    expect(mocked.open).not.toHaveBeenCalled();
   });
 
   it("reveals local targets and propagates Finder failures", async () => {
