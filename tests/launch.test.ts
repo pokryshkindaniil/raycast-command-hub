@@ -60,8 +60,21 @@ describe("launch adapters", () => {
       manifestPath: "/tmp/tools/manifest.json",
     });
     const mocked = api();
-    await launchItem({ ...makeUrlItem(), type: "raycast-command", target: { ownerOrAuthor: "acme", extensionName: "tools", commandName: "run" } } as never, catalog, mocked);
-    expect(mocked.launchCommand).toHaveBeenCalledWith({ name: "run", type: "userInitiated", extensionName: "tools", ownerOrAuthorName: "acme" });
+    await launchItem(
+      {
+        ...makeUrlItem(),
+        type: "raycast-command",
+        target: { ownerOrAuthor: "acme", extensionName: "tools", commandName: "run" },
+      } as never,
+      catalog,
+      mocked,
+    );
+    expect(mocked.launchCommand).toHaveBeenCalledWith({
+      name: "run",
+      type: "userInitiated",
+      extensionName: "tools",
+      ownerOrAuthorName: "acme",
+    });
     expect(mocked.open).not.toHaveBeenCalled();
   });
 
