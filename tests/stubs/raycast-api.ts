@@ -5,6 +5,9 @@
 
 export type ImageLike = string | { source?: string; fileIcon?: string };
 
+// The Raycast API exposes Image.ImageLike as a namespace type. Keep this
+// runtime stub structurally compatible without changing production code.
+// eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace Image {
   export type ImageLike = string | { source?: string; fileIcon?: string };
 }

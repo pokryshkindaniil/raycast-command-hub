@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.3.0] — 2026-12-03
+## [Store submission preparation] - {PR_MERGE_DATE}
 
 ### Release-candidate hardening
 

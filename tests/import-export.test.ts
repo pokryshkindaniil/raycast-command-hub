@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMPORT_EXPORT_OPERATION_SPECS, type ImportExportOperationSpec } from "../src/ui/import-export";
+import { IMPORT_EXPORT_OPERATION_SPECS } from "../src/ui/import-export";
 
 describe("import/export operations", () => {
   it("lists every operation in the intended order", () => {
