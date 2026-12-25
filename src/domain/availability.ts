@@ -80,6 +80,13 @@ export function getItemAvailability(
     case "script-command": {
       const discovered = findScriptForItem(item, catalog);
       if (discovered) {
+        if (discovered.duplicateSlug) {
+          return {
+            state: "unverified",
+            label: "Ambiguous Script Command",
+            message: `Multiple local scripts use the “${discovered.commandSlug}” Raycast slug. Rename one @raycast.title before launching.`,
+          };
+        }
         return {
           state: "unverified",
           label:

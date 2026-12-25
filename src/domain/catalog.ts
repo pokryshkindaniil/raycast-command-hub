@@ -1,5 +1,4 @@
 import type { HubConfig, HubItem, ItemDraft, ItemType } from "./types";
-import { slugify } from "../utils/strings";
 
 export interface DiscoveredApplication {
   name: string;
@@ -80,9 +79,12 @@ export function findScriptForItem(
 ): DiscoveredScriptCommand | undefined {
   const exact = catalog.scripts.find((script) => script.path === item.target.path);
   if (exact) return exact;
-  return (
-    findUniqueScriptBySlug(catalog, item.target.commandSlug) ?? findUniqueScriptBySlug(catalog, slugify(item.title))
-  );
+  const bySlug = findUniqueScriptBySlug(catalog, item.target.commandSlug);
+  if (bySlug) return bySlug;
+  const fileName = item.target.path.split(/[\\/]/).filter(Boolean).at(-1);
+  if (!fileName) return undefined;
+  const byFileName = catalog.scripts.filter((script) => script.path.split(/[\\/]/).filter(Boolean).at(-1) === fileName);
+  return byFileName.length === 1 ? byFileName[0] : undefined;
 }
 
 export function findApplication(catalog: Catalog, bundleIdOrPath: string): DiscoveredApplication | undefined {

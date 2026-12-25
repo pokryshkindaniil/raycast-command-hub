@@ -187,6 +187,62 @@ describe("script target reconciliation", () => {
     };
     expect(reconcileScriptTargets(config, catalog, { raycastVersion: "2.18.1" })).toBe(config);
   });
+
+  it("does not use a user-edited display title to bind an unrelated replacement script", () => {
+    const item = {
+      ...makeUrlItem({ id: "saved-script", title: "Stop OrbStack" }),
+      type: "script-command",
+      target: { path: "/old/infisical.sh", commandSlug: "infisical-status" },
+    } as const;
+    const config = makeConfig([makeSection({ id: "one", title: "One", order: 0 })], [item]);
+    const catalog = {
+      applications: [],
+      commands: [],
+      warnings: [],
+      scannedAt: "now",
+      scripts: [
+        {
+          id: "/new/stop-orbstack.sh",
+          path: "/new/stop-orbstack.sh",
+          title: "Stop OrbStack",
+          description: "",
+          mode: "compact",
+          commandSlug: "stop-orbstack",
+          duplicateSlug: false,
+        },
+      ],
+    };
+    expect(reconcileScriptTargets(config, catalog, { raycastVersion: "2.18.1" })).toBe(config);
+  });
+
+  it("reconciles a renamed file when its original command slug changed and filename is unique", () => {
+    const item = {
+      ...makeUrlItem({ id: "saved-script", title: "My status shortcut" }),
+      type: "script-command",
+      target: { path: "/old/infisical-status.sh", commandSlug: "infisical-status" },
+    } as const;
+    const config = makeConfig([makeSection({ id: "one", title: "One", order: 0 })], [item]);
+    const catalog = {
+      applications: [],
+      commands: [],
+      warnings: [],
+      scannedAt: "now",
+      scripts: [
+        {
+          id: "/new/infisical-status.sh",
+          path: "/new/infisical-status.sh",
+          title: "Infrastructure Status",
+          description: "",
+          mode: "fullOutput",
+          commandSlug: "infrastructure-status",
+          duplicateSlug: false,
+        },
+      ],
+    };
+    expect(reconcileScriptTargets(config, catalog, { raycastVersion: "2.18.1" }).items[0]).toMatchObject({
+      target: { path: "/new/infisical-status.sh", commandSlug: "infrastructure-status" },
+    });
+  });
 });
 
 describe("item operations", () => {
