@@ -53,9 +53,13 @@ The action panel also provides the available Open, Show in Finder, Copy Launch L
 
 ## Discovery and availability
 
-Applications are listed using Raycast's application discovery. Extension commands are read from installed extension manifests, and script command details are read from Raycast's default scripts directory. Discovery does not run scripts or modify manifests.
+Applications are listed using Raycast's application discovery. Extension commands are read from installed extension manifests. Script Commands are read recursively from the directories configured in Command Hub preferences. By default this remains `~/.config/raycast/scripts`; enter multiple absolute paths or `~/` paths separated by commas in Raycast → Extensions → Command Hub → Script Command Directories. Overlapping folders are deduplicated.
 
-An installed extension manifest does not reveal whether a command is enabled in Raycast. A disabled command can appear in the catalog and may fail to launch. Use Configuration → Refresh Catalog after installing or removing apps, extensions, or scripts.
+Command Hub does not read Raycast's private settings to discover registered Script Directories. Add every directory you want to run in Raycast → Settings → Script Commands as well as in Command Hub preferences. The catalog marks local scripts as unverified because Raycast exposes no public API for checking script registration or availability. Verify a command by searching for it in Raycast. The script's `silent`, `compact`, `fullOutput`, or `inline` metadata controls Raycast's own presentation; Command Hub launches the command through Raycast's supported deeplink helper and does not run a shell. Raycast may show its standard confirmation because the deeplink was opened from another command. Choose **Run Command** to run it once, or **Always Run Command** in Raycast if you want to approve that command for future deeplink launches. Command Hub cannot dismiss or bypass this confirmation.
+
+Use Configuration → Refresh Catalog after adding, moving, renaming, or removing scripts. A moved script can be reconciled by its unique command slug, and its current deeplink is rebuilt for the installed Raycast version. If two scripts produce the same slug, Command Hub reports the conflict and does not launch an ambiguous command. A deleted script without another matching command is marked missing. Discovery reads metadata only and never executes scripts.
+
+An installed extension manifest does not reveal whether a command is enabled in Raycast. A disabled command can appear in the catalog and may fail to launch. Use Configuration → Refresh Catalog after installing or removing apps or extensions.
 
 ## Privacy
 

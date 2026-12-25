@@ -354,7 +354,7 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
               const script = catalog.scripts.find((candidate) => candidate.path === value);
               if (script && !title.trim()) setTitle(script.title);
             }}
-            info="Discovered from the default Raycast scripts directory. Scripts are read, never executed here."
+            info="Discovered from the directories configured in Command Hub preferences. Raycast registration is separate and cannot be verified by its public API."
           >
             {currentScriptMissing && currentScriptPath && (
               <Form.Dropdown.Item
@@ -394,7 +394,7 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
           )}
           <Form.Description
             title="Script directories"
-            text="Only the default scripts directory is scanned. Custom directories must be added manually and enabled in Raycast."
+            text="Separate absolute or ~/ directories with commas in Command Hub → Extensions → Command Hub → Script Command Directories. Add the same folders in Raycast → Settings → Script Commands to register them there."
           />
         </>
       )}

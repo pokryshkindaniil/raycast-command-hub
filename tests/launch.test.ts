@@ -102,6 +102,23 @@ describe("launch adapters", () => {
     expect(mocked.open).not.toHaveBeenCalled();
   });
 
+  it("uses Raycast's official script deeplink helper for catalog scripts", async () => {
+    const mocked = api();
+    await openCatalogEntry(
+      {
+        id: "/scripts/zen-personal.sh",
+        path: "/scripts/zen-personal.sh",
+        title: "Zen Personal",
+        description: "",
+        mode: "silent",
+        commandSlug: "zen-personal",
+        duplicateSlug: false,
+      },
+      mocked,
+    );
+    expect(mocked.open).toHaveBeenCalledWith("raycast://script-commands/zen-personal");
+  });
+
   it("keeps copied deeplinks with saved arguments", async () => {
     const mocked = api();
     const customLink = "raycast://extensions/acme/tools/run?argument1=value";
@@ -118,6 +135,50 @@ describe("launch adapters", () => {
     await launchItem(item, catalog, mocked);
     expect(mocked.open).toHaveBeenCalledWith(customLink);
     expect(mocked.launchCommand).not.toHaveBeenCalled();
+  });
+
+  it("updates a moved script path by its unique Raycast slug and launches the current deeplink", async () => {
+    const moved = {
+      id: "/scripts/new/zen.sh",
+      path: "/scripts/new/zen.sh",
+      title: "Zen Personal",
+      description: "",
+      mode: "silent",
+      commandSlug: "zen-personal",
+      duplicateSlug: false,
+    };
+    const localCatalog = { ...catalog, scripts: [moved] };
+    const item = {
+      ...makeUrlItem(),
+      type: "script-command",
+      target: {
+        path: "/scripts/old/zen.sh",
+        commandSlug: "zen-personal",
+        deeplink: "raycast://script-commands/zen-personal",
+      },
+    } as never;
+    const mocked = api();
+    await launchItem(item, localCatalog, mocked);
+    expect(mocked.open).toHaveBeenCalledWith("raycast://script-commands/zen-personal");
+  });
+
+  it("reports conflicting command slugs instead of launching an ambiguous script", async () => {
+    const mocked = api();
+    await expect(
+      openCatalogEntry(
+        {
+          id: "/scripts/a.sh",
+          path: "/scripts/a.sh",
+          title: "Same Title",
+          description: "",
+          mode: "silent",
+          commandSlug: "same-title",
+          duplicateSlug: true,
+        },
+        mocked,
+      ),
+    ).rejects.toThrow("more than one discovered script");
+    expect(mocked.open).not.toHaveBeenCalled();
   });
 
   it("falls back to a saved deeplink when the command is not in the catalog", async () => {

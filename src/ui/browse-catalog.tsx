@@ -45,7 +45,7 @@ function entryTitle(entry: CatalogEntry): string {
 
 function entrySubtitle(entry: CatalogEntry): string {
   if ("extensionTitle" in entry) return entry.extensionTitle;
-  if ("packageName" in entry) return entry.packageName ?? "Script Command";
+  if ("commandSlug" in entry) return `${entry.packageName ?? "Script Command"} · Raycast registration unverified`;
   return "Application";
 }
 

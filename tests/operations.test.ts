@@ -8,6 +8,7 @@ import {
   moveItem,
   moveItemToSection,
   moveSection,
+  reconcileScriptTargets,
   sectionItemCounts,
   updateItem,
   updateSection,
@@ -117,6 +118,74 @@ describe("section operations", () => {
     expect(counts.get("one")).toBe(2);
     expect(counts.get("two")).toBe(0);
     expect(counts.get("missing")).toBe(1);
+  });
+});
+
+describe("script target reconciliation", () => {
+  it("updates a moved legacy item and its favorite while preserving its saved deeplink arguments", () => {
+    const item = {
+      ...makeUrlItem({ id: "saved-script" }),
+      type: "script-command",
+      target: {
+        path: "/old/scripts/zen.sh",
+        commandSlug: "zen-personal",
+        deeplink: "raycast://script-commands/zen-personal?arguments=%5B%22work%22%5D",
+      },
+    } as const;
+    const config = makeConfig([makeSection({ id: "one", title: "One", order: 0 })], [item]);
+    config.favorites = [{ kind: "script-command", key: "path:/old/scripts/zen.sh" }];
+    const catalog = {
+      applications: [],
+      commands: [],
+      warnings: [],
+      scannedAt: "now",
+      scripts: [
+        {
+          id: "/new/scripts/zen.sh",
+          path: "/new/scripts/zen.sh",
+          title: "Zen Personal",
+          description: "",
+          mode: "silent",
+          commandSlug: "zen-personal",
+          duplicateSlug: false,
+        },
+      ],
+    };
+    const next = reconcileScriptTargets(config, catalog, { raycastVersion: "2.18.1" }, "later");
+    expect(next.items[0]).toMatchObject({
+      updatedAt: "later",
+      target: {
+        path: "/new/scripts/zen.sh",
+        commandSlug: "zen-personal",
+        deeplink: "raycast://script-commands/zen-personal?arguments=%5B%22work%22%5D",
+      },
+    });
+    expect(next.favorites).toEqual([{ kind: "script-command", key: "path:/new/scripts/zen.sh" }]);
+  });
+
+  it("keeps ambiguous legacy entries unchanged", () => {
+    const item = {
+      ...makeUrlItem({ id: "saved-script" }),
+      type: "script-command",
+      target: { path: "/old/zen.sh", commandSlug: "zen-personal" },
+    } as const;
+    const config = makeConfig([makeSection({ id: "one", title: "One", order: 0 })], [item]);
+    const catalog = {
+      applications: [],
+      commands: [],
+      warnings: [],
+      scannedAt: "now",
+      scripts: ["/one/zen.sh", "/two/zen.sh"].map((path) => ({
+        id: path,
+        path,
+        title: "Zen Personal",
+        description: "",
+        mode: "silent",
+        commandSlug: "zen-personal",
+        duplicateSlug: true,
+      })),
+    };
+    expect(reconcileScriptTargets(config, catalog, { raycastVersion: "2.18.1" })).toBe(config);
   });
 });
 

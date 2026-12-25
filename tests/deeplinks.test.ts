@@ -6,6 +6,7 @@ import {
   isSafeExternalUrl,
   isScriptCommandDeeplink,
   raycastMajorVersion,
+  resolveScriptCommandDeeplink,
   resolveItemTarget,
 } from "../src/domain/deeplinks";
 import type { HubItem } from "../src/domain/types";
@@ -33,7 +34,7 @@ describe("deeplinks", () => {
       "raycast://script-commands/zen-personal",
     );
     expect(buildScriptCommandDeeplink("zen-personal", { raycastVersion: "2.15.0" })).toBe(
-      "raycast://extensions/raycast/script-commands/zen-personal",
+      "raycast://script-commands/zen-personal",
     );
     expect(buildScriptCommandDeeplink("zen-personal")).toBe("raycast://script-commands/zen-personal");
     expect(raycastMajorVersion(undefined)).toBe(1);
@@ -44,8 +45,29 @@ describe("deeplinks", () => {
   it("uses RAYCAST_SCHEME when present", () => {
     process.env.RAYCAST_SCHEME = "raycast-beta";
     expect(buildScriptCommandDeeplink("hello", { raycastVersion: "2.0.0" })).toBe(
-      "raycast-beta://extensions/raycast/script-commands/hello",
+      "raycast-beta://script-commands/hello",
     );
+  });
+
+  it("refreshes stale script deeplinks for Raycast 1 and 2 to the official helper format and preserves arguments", () => {
+    expect(
+      resolveScriptCommandDeeplink("zen-personal", "raycast://script-commands/zen-personal", {
+        raycastVersion: "2.18.1",
+      }),
+    ).toBe("raycast://script-commands/zen-personal");
+    expect(
+      resolveScriptCommandDeeplink("zen-personal", "raycast://extensions/raycast/script-commands/zen-personal", {
+        raycastVersion: "1.99.0",
+      }),
+    ).toBe("raycast://script-commands/zen-personal");
+    expect(
+      resolveScriptCommandDeeplink("zen-personal", "raycast://script-commands/zen-personal?arguments=%5B%22a%22%5D", {
+        raycastVersion: "2.0.0",
+      }),
+    ).toBe("raycast://script-commands/zen-personal?arguments=%5B%22a%22%5D");
+    expect(
+      resolveScriptCommandDeeplink("new-slug", "raycast://script-commands/old-slug", { raycastVersion: "2.0.0" }),
+    ).toBe("raycast://script-commands/new-slug");
   });
 
   it("classifies Raycast deeplinks", () => {
@@ -115,9 +137,7 @@ describe("deeplinks", () => {
     expect(resolveItemTarget(url)).toBe("https://example.com");
     expect(resolveItemTarget(command)).toBe("raycast://extensions/raycast/github/my-pull-requests");
     expect(resolveItemTarget(customCommand)).toBe("raycast://extensions/acme/tool/run");
-    expect(resolveItemTarget(script, { raycastVersion: "2.15.0" })).toBe(
-      "raycast://extensions/raycast/script-commands/zen-personal",
-    );
+    expect(resolveItemTarget(script, { raycastVersion: "2.15.0" })).toBe("raycast://script-commands/zen-personal");
     expect(resolveItemTarget(script, { raycastVersion: "1.0.0" })).toBe("raycast://script-commands/zen-personal");
     expect(resolveItemTarget(customScript)).toBe("raycast://extensions/raycast/script-commands/zen-personal");
   });

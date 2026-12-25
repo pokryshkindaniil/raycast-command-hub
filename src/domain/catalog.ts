@@ -1,4 +1,5 @@
 import type { HubConfig, HubItem, ItemDraft, ItemType } from "./types";
+import { slugify } from "../utils/strings";
 
 export interface DiscoveredApplication {
   name: string;
@@ -64,6 +65,23 @@ export function findCommand(
       command.ownerOrAuthor.toLocaleLowerCase() === ownerOrAuthor.toLocaleLowerCase() &&
       command.extensionName.toLocaleLowerCase() === extensionName.toLocaleLowerCase() &&
       command.commandName.toLocaleLowerCase() === commandName.toLocaleLowerCase(),
+  );
+}
+
+/** Returns a script only when its Raycast slug identifies one local file. */
+export function findUniqueScriptBySlug(catalog: Catalog, commandSlug: string): DiscoveredScriptCommand | undefined {
+  const matches = catalog.scripts.filter((script) => script.commandSlug === commandSlug);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function findScriptForItem(
+  item: Extract<HubItem, { type: "script-command" }>,
+  catalog: Catalog,
+): DiscoveredScriptCommand | undefined {
+  const exact = catalog.scripts.find((script) => script.path === item.target.path);
+  if (exact) return exact;
+  return (
+    findUniqueScriptBySlug(catalog, item.target.commandSlug) ?? findUniqueScriptBySlug(catalog, slugify(item.title))
   );
 }
 

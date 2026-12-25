@@ -2,7 +2,8 @@ import { Detail, Icon } from "@raycast/api";
 import { environment } from "@raycast/api";
 import type { Catalog } from "../domain/catalog";
 import type { HubConfig } from "../domain/types";
-import { defaultExtensionsRoot, defaultScriptsRoot } from "../discovery/paths";
+import { defaultExtensionsRoot, configuredScriptRoots } from "../discovery/paths";
+import { getPreferenceValues } from "@raycast/api";
 
 interface DiagnosticsProps {
   config?: HubConfig;
@@ -17,6 +18,8 @@ function listOrNone(values: readonly string[]): string {
 }
 
 export function Diagnostics({ config, catalog, catalogError, storageError, configWarnings }: DiagnosticsProps) {
+  const preferences = getPreferenceValues<{ scriptDirectories?: string }>();
+  const scriptRoots = configuredScriptRoots(preferences.scriptDirectories);
   const warnings = [...configWarnings, ...catalog.warnings];
   const markdown = [
     "# Command Hub diagnostics",
@@ -33,7 +36,7 @@ export function Diagnostics({ config, catalog, catalogError, storageError, confi
     `- Raycast commands: ${catalog.commands.length}`,
     `- Script commands: ${catalog.scripts.length}`,
     `- Extension manifests: \`${defaultExtensionsRoot()}\``,
-    `- Script commands: \`${defaultScriptsRoot()}\``,
+    `- Script directories scanned by Command Hub: ${scriptRoots.map((root) => `\`${root}\``).join(", ")}`,
     "",
     storageError ? `## Storage error\n\n${storageError}\n` : "",
     catalogError ? `## Catalog error\n\n${catalogError}\n` : "",
@@ -41,7 +44,7 @@ export function Diagnostics({ config, catalog, catalogError, storageError, confi
     "",
     listOrNone(warnings),
     "",
-    "Raycast does not expose whether an installed extension or command is disabled. Script directories other than the default are not scanned.",
+    "Raycast does not expose registered Script Directories or per-script availability through its public API. A locally discovered script is not proof that Raycast can launch it. Add each desired folder in Raycast Settings → Script Commands, then use Raycast search to verify registration. Raycast may ask for confirmation when a deeplink is opened from Command Hub; choose Run Command to execute it once.",
   ]
     .filter((line) => line !== "")
     .join("\n");

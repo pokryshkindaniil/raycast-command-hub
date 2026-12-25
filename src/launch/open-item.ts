@@ -1,13 +1,14 @@
 import { closeMainWindow, environment, launchCommand, LaunchType, open, showInFinder } from "@raycast/api";
+import { createDeeplink, DeeplinkType } from "@raycast/utils";
 import type {
   Catalog,
   DiscoveredApplication,
   DiscoveredRaycastCommand,
   DiscoveredScriptCommand,
 } from "../domain/catalog";
-import { findCommand } from "../domain/catalog";
+import { findCommand, findScriptForItem } from "../domain/catalog";
 import { getItemAvailability, isLaunchable } from "../domain/availability";
-import { buildExtensionDeeplink, buildScriptCommandDeeplink, resolveItemTarget } from "../domain/deeplinks";
+import { buildExtensionDeeplink, resolveItemTarget, resolveScriptCommandDeeplink } from "../domain/deeplinks";
 import type { HubItem } from "../domain/types";
 
 export interface LaunchApi {
@@ -31,9 +32,14 @@ export function catalogEntryLaunchTarget(
   entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand,
 ): string {
   if ("commandSlug" in entry) {
-    return buildScriptCommandDeeplink(entry.commandSlug, {
-      raycastVersion: environment.raycastVersion,
-      scheme: process.env.RAYCAST_SCHEME,
+    if (entry.duplicateSlug) {
+      throw new Error(
+        `Cannot launch “${entry.title}”: more than one discovered script uses the “${entry.commandSlug}” Raycast slug.`,
+      );
+    }
+    return createDeeplink({
+      type: DeeplinkType.ScriptCommand,
+      command: entry.commandSlug,
     });
   }
   if ("extensionName" in entry) {
@@ -125,7 +131,26 @@ export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi
       });
       break;
     }
-    case "script-command":
+    case "script-command": {
+      const script = findScriptForItem(item, catalog);
+      if (script?.duplicateSlug) {
+        throw new Error(
+          `Cannot launch “${item.title}”: the Raycast slug “${script.commandSlug}” is ambiguous across discovered scripts.`,
+        );
+      }
+      target = script
+        ? item.target.deeplink
+          ? resolveScriptCommandDeeplink(script.commandSlug, item.target.deeplink, {
+              raycastVersion: environment.raycastVersion,
+              scheme: process.env.RAYCAST_SCHEME,
+            })
+          : createDeeplink({ type: DeeplinkType.ScriptCommand, command: script.commandSlug })
+        : resolveItemTarget(item, {
+            raycastVersion: environment.raycastVersion,
+            scheme: process.env.RAYCAST_SCHEME,
+          });
+      break;
+    }
     case "url":
     case "file":
       target = resolveItemTarget(item, {

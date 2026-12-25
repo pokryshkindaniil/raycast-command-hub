@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import type { Catalog, DiscoveredApplication } from "./catalog";
-import { findCommand } from "./catalog";
+import { findCommand, findScriptForItem } from "./catalog";
 import type { HubItem } from "./types";
 
 export type AvailabilityState = "available" | "installed" | "unverified" | "missing";
@@ -78,12 +78,31 @@ export function getItemAvailability(
       return { state: "missing", label: "No target", message: "This command has no deeplink or source information." };
     }
     case "script-command": {
+      const discovered = findScriptForItem(item, catalog);
+      if (discovered) {
+        return {
+          state: "unverified",
+          label:
+            discovered.path === item.target.path
+              ? "Local script · Raycast unverified"
+              : "Moved script · Raycast unverified",
+          message:
+            "Command Hub found this script locally. Raycast does not expose registered Script Directories or command availability, so launchability cannot be confirmed here.",
+        };
+      }
+      if (item.target.deeplink && exists(item.target.path) === false) {
+        return {
+          state: "unverified",
+          label: "Saved Script Command link",
+          message:
+            "The saved script path is missing. Raycast may still have the command registered; refresh the catalog or verify it in Raycast.",
+        };
+      }
       if (exists(item.target.path)) {
         return {
-          state: "installed",
-          label: "Local script",
-          message:
-            "The script file exists. Raycast does not expose which script directories are enabled, so launch failures are handled by Raycast.",
+          state: "unverified",
+          label: "Local file · Raycast unverified",
+          message: "The file exists, but Command Hub could not confirm valid Raycast metadata or registration.",
         };
       }
       return {

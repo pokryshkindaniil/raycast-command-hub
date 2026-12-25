@@ -91,6 +91,7 @@ export function SectionItems({ section, config, catalog, updateConfig }: Section
 
   function rowSubtitle(item: HubItem): string | undefined {
     if (item.type === "raycast-command") return item.target.extensionTitle ?? item.target.extensionName ?? undefined;
+    if (item.type === "script-command") return "Script Command · Raycast availability unverified";
     if (item.description.trim()) return item.description;
     return undefined;
   }

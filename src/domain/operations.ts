@@ -6,7 +6,8 @@ import {
   referencedTargetKeys,
   uncategorizedCatalogKeys as computeUncategorizedCatalogKeys,
 } from "./favorites";
-import type { Catalog } from "./catalog";
+import { findScriptForItem, type Catalog } from "./catalog";
+import { resolveScriptCommandDeeplink, type DeeplinkOptions } from "./deeplinks";
 import type { HubConfig, HubItem, HubSection, ItemDraft, ItemType } from "./types";
 import { MAX_TITLE_LENGTH } from "./types";
 import { collapseWhitespace, splitList, uniqueCaseInsensitive } from "../utils/strings";
@@ -332,4 +333,59 @@ export function referencedCatalogKeys(config: HubConfig): Set<string> {
 
 export function uncategorizedCatalogKeys(catalog: Catalog, config: HubConfig): Set<string> {
   return computeUncategorizedCatalogKeys(catalog, config);
+}
+
+/** Refreshes saved script paths and canonical links when discovery finds one unambiguous command. */
+export function reconcileScriptTargets(
+  config: HubConfig,
+  catalog: Catalog,
+  options: DeeplinkOptions = {},
+  now = new Date().toISOString(),
+): HubConfig {
+  let changed = false;
+  const updatedItems = config.items.map((item) => {
+    if (item.type !== "script-command") return item;
+    const script = findScriptForItem(item, catalog);
+    if (!script || script.duplicateSlug) return item;
+    const deeplink = resolveScriptCommandDeeplink(script.commandSlug, item.target.deeplink, options);
+    if (
+      item.target.path === script.path &&
+      item.target.commandSlug === script.commandSlug &&
+      item.target.packageName === script.packageName &&
+      item.target.deeplink === (item.target.deeplink ? deeplink : undefined)
+    ) {
+      return item;
+    }
+    changed = true;
+    return {
+      ...item,
+      target: {
+        ...item.target,
+        path: script.path,
+        commandSlug: script.commandSlug,
+        packageName: script.packageName,
+        deeplink: item.target.deeplink ? deeplink : undefined,
+      },
+      updatedAt: now,
+    };
+  });
+  if (!changed) return config;
+
+  const pathUpdates = new Map<string, string>();
+  for (const [index, item] of config.items.entries()) {
+    const updated = updatedItems[index];
+    if (
+      item.type === "script-command" &&
+      updated?.type === "script-command" &&
+      item.target.path !== updated.target.path
+    ) {
+      pathUpdates.set(`path:${item.target.path}`, `path:${updated.target.path}`);
+    }
+  }
+  const favorites = config.favorites.map((favorite) => {
+    if (favorite.kind !== "script-command") return favorite;
+    const key = pathUpdates.get(favorite.key);
+    return key ? { ...favorite, key } : favorite;
+  });
+  return { ...config, items: updatedItems, favorites, updatedAt: now };
 }

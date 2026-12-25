@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { environment } from "@raycast/api";
 import type { Catalog } from "../domain/catalog";
 import { buildDefaultConfig } from "../domain/defaults";
+import { reconcileScriptTargets } from "../domain/operations";
 import type { HubConfig } from "../domain/types";
 import { applyConfigMutation } from "../storage/config-mutation";
 import type { ConfigMutation } from "../storage/config-mutation";
@@ -30,6 +32,7 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
   const seededRef = useRef(false);
   const configRef = useRef<HubConfig | undefined>(undefined);
   const recoveryTokenRef = useRef<string | undefined>(undefined);
+  const reconciledCatalogRef = useRef<string>("");
 
   useEffect(() => {
     let cancelled = false;
@@ -71,6 +74,19 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
     setConfig(next);
     setStorageError(undefined);
   }, []);
+
+  useEffect(() => {
+    if (!config || !catalogReady || reconciledCatalogRef.current === catalog.scannedAt) return;
+    reconciledCatalogRef.current = catalog.scannedAt;
+    const reconciled = reconcileScriptTargets(config, catalog, {
+      raycastVersion: environment.raycastVersion,
+      scheme: process.env.RAYCAST_SCHEME,
+    });
+    if (reconciled === config) return;
+    void updateConfig(reconciled).catch((error: unknown) => {
+      void showError("Could not refresh saved Script Command targets", error);
+    });
+  }, [catalog, catalogReady, config, updateConfig]);
 
   const replaceConfig = useCallback(
     async (next: HubConfig) => {

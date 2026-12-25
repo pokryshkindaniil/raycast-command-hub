@@ -167,7 +167,7 @@ export interface ScriptDiscoveryResult {
 }
 
 /**
- * Recursively scans the default Raycast script directory for executable script
+ * Recursively scans one Raycast script directory for executable script
  * commands. Files are only read (first 16 KB); nothing is executed or modified.
  */
 export async function discoverScriptCommands(
@@ -178,8 +178,13 @@ export async function discoverScriptCommands(
   let realRoot: string;
   try {
     realRoot = await realpath(root);
-  } catch {
-    return { scripts: [], warnings: [] };
+  } catch (error) {
+    return {
+      scripts: [],
+      warnings: [
+        `Script directory is unavailable (${root}): ${error instanceof Error ? error.message : String(error)}`,
+      ],
+    };
   }
 
   const maxDepth = options.maxDepth ?? MAX_DEPTH;
@@ -224,6 +229,7 @@ export async function discoverScriptCommands(
   for (const path of files) {
     const inspected = await inspectScriptCommand(path);
     if (inspected.ok && inspected.script) scripts.push(inspected.script);
+    else if (inspected.error) warnings.push(`Skipped ${path}: ${inspected.error}`);
   }
 
   const slugCounts = new Map<string, number>();
@@ -237,6 +243,33 @@ export async function discoverScriptCommands(
   scripts.sort((a, b) => (a.packageName ?? "").localeCompare(b.packageName ?? "") || a.title.localeCompare(b.title));
   if (scripts.some((script) => script.duplicateSlug)) {
     warnings.push("Some script commands share a title slug; duplicate commands were not auto-added to sections.");
+  }
+  return { scripts, warnings };
+}
+
+/** Scans configured roots and deduplicates the same real file across overlapping roots. */
+export async function discoverScriptCommandsInRoots(
+  roots: readonly string[],
+  options: ScriptDiscoveryOptions = {},
+): Promise<ScriptDiscoveryResult> {
+  const warnings: string[] = [];
+  const byPath = new Map<string, DiscoveredScriptCommand>();
+  for (const root of roots) {
+    const result = await discoverScriptCommands(root, options);
+    warnings.push(...result.warnings);
+    for (const script of result.scripts) {
+      if (!byPath.has(script.path)) byPath.set(script.path, script);
+    }
+  }
+
+  const scripts = [...byPath.values()];
+  const slugCounts = new Map<string, number>();
+  for (const script of scripts) slugCounts.set(script.commandSlug, (slugCounts.get(script.commandSlug) ?? 0) + 1);
+  for (const script of scripts) script.duplicateSlug = (slugCounts.get(script.commandSlug) ?? 0) > 1;
+  if (scripts.some((script) => script.duplicateSlug)) {
+    warnings.push(
+      "Some scripts have the same Raycast command slug. Their deeplinks are ambiguous; rename the @raycast.title in one script.",
+    );
   }
   return { scripts, warnings };
 }
