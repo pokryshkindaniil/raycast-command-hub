@@ -32,7 +32,7 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
   const seededRef = useRef(false);
   const configRef = useRef<HubConfig | undefined>(undefined);
   const recoveryTokenRef = useRef<string | undefined>(undefined);
-  const reconciledCatalogRef = useRef<string>("");
+  const reconciledSnapshotRef = useRef<string>("");
 
   useEffect(() => {
     let cancelled = false;
@@ -76,8 +76,10 @@ export function useCommandHubConfig({ catalog, catalogReady }: UseCommandHubConf
   }, []);
 
   useEffect(() => {
-    if (!config || !catalogReady || reconciledCatalogRef.current === catalog.scannedAt) return;
-    reconciledCatalogRef.current = catalog.scannedAt;
+    if (!config || !catalogReady) return;
+    const snapshot = `${catalog.scannedAt}:${config.updatedAt}`;
+    if (reconciledSnapshotRef.current === snapshot) return;
+    reconciledSnapshotRef.current = snapshot;
     const reconciled = reconcileScriptTargets(config, catalog, {
       raycastVersion: environment.raycastVersion,
       scheme: process.env.RAYCAST_SCHEME,
