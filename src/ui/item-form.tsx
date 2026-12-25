@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Action, ActionPanel, Form, Icon, useNavigation } from "@raycast/api";
+import { FormValidation, useForm } from "@raycast/utils";
 import { existsSync } from "node:fs";
 import type { Catalog, DiscoveredRaycastCommand } from "../domain/catalog";
 import { isRaycastCommandDeeplink, isSafeExternalUrl, isScriptCommandDeeplink } from "../domain/deeplinks";
@@ -60,7 +61,6 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
   const initialType = item?.type ?? "application";
   const [itemType, setItemType] = useState<ItemType>(initialType);
   const [title, setTitle] = useState(item?.title ?? "");
-  const [titleError, setTitleError] = useState<string>();
   const [applicationPath, setApplicationPath] = useState(
     item?.type === "application" ? item.target.path : (catalog.applications[0]?.path ?? ""),
   );
@@ -90,6 +90,11 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
   const currentScriptMissing =
     currentScriptPath !== undefined && !catalog.scripts.some((script) => script.path === currentScriptPath);
   const currentAppMissing = applicationPath !== "" && !catalog.applications.some((app) => app.path === applicationPath);
+
+  const { handleSubmit: validateSubmit, itemProps } = useForm<Values>({
+    validation: { title: FormValidation.Required },
+    onSubmit: handleSubmit,
+  });
 
   async function buildDraft(type: ItemType, values: Values): Promise<ItemDraft> {
     const titleValue = values.title?.trim() ?? "";
@@ -193,10 +198,6 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
 
   async function handleSubmit(values: Values) {
     const parsedType = (ITEM_TYPES as readonly string[]).includes(values.type) ? (values.type as ItemType) : itemType;
-    if (!values.title?.trim()) {
-      setTitleError("An item needs a title.");
-      return false;
-    }
     try {
       const draft = await buildDraft(parsedType, values);
       await onSubmit(draft);
@@ -219,7 +220,7 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
           <Action.SubmitForm<Values>
             title={item ? "Save Item" : "Add Item"}
             icon={item ? Icon.Checkmark : Icon.Plus}
-            onSubmit={handleSubmit}
+            onSubmit={validateSubmit}
           />
         </ActionPanel>
       }
@@ -237,14 +238,12 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
         ))}
       </Form.Dropdown>
       <Form.TextField
-        id="title"
         title="Title"
         placeholder="Name shown in Command Hub"
+        {...itemProps.title}
         value={title}
-        error={titleError}
         onChange={(value) => {
           setTitle(value);
-          setTitleError(undefined);
         }}
         autoFocus
       />
@@ -355,7 +354,7 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
               const script = catalog.scripts.find((candidate) => candidate.path === value);
               if (script && !title.trim()) setTitle(script.title);
             }}
-            info="Discovered from the default Raycast scripts directory. Scripts are read, never executed here."
+            info="Discovered from the directories configured in Command Hub preferences. Raycast registration is separate and cannot be verified by its public API."
           >
             {currentScriptMissing && currentScriptPath && (
               <Form.Dropdown.Item
@@ -395,7 +394,7 @@ export function ItemForm({ config, catalog, item, defaultSectionId, onSubmit }: 
           )}
           <Form.Description
             title="Script directories"
-            text="Only the default scripts directory is scanned. Custom directories must be added manually and enabled in Raycast."
+            text="Separate absolute or ~/ directories with commas in Command Hub → Extensions → Command Hub → Script Command Directories. Add the same folders in Raycast → Settings → Script Commands to register them there."
           />
         </>
       )}

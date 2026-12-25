@@ -194,12 +194,28 @@ export function migrateFavoritesSection(config: HubConfig): HubConfig {
   const refs: FavoriteRef[] = [];
   const seen = new Set<string>();
   const kept: HubItem[] = [];
-  const targetSection =
+  const existingTargetSection =
     config.sections.find(
       (section) => section.id !== favoritesSection.id && section.title.toLocaleLowerCase() === "applications",
-    ) ??
-    config.sections.find((section) => section.id !== favoritesSection.id) ??
-    favoritesSection;
+    ) ?? config.sections.find((section) => section.id !== favoritesSection.id);
+  const createdTargetSection = existingTargetSection === undefined;
+  const usedIds = new Set([
+    ...config.sections.filter((section) => section.id !== favoritesSection.id).map((section) => section.id),
+    ...config.items.map((item) => item.id),
+  ]);
+  let generatedSectionId = "migrated-items";
+  let generatedSuffix = 2;
+  while (usedIds.has(generatedSectionId)) {
+    generatedSectionId = `migrated-items-${generatedSuffix}`;
+    generatedSuffix += 1;
+  }
+  const targetSection = existingTargetSection ?? {
+    id: generatedSectionId,
+    title: "Imported Items",
+    icon: "folder",
+    aliases: [],
+    order: 0,
+  };
 
   for (const item of config.items) {
     if (item.sectionId !== favoritesSection.id) {
@@ -227,7 +243,10 @@ export function migrateFavoritesSection(config: HubConfig): HubConfig {
   return {
     ...config,
     version: 2,
-    sections: config.sections.filter((section) => section.id !== favoritesSection.id),
+    sections: [
+      ...config.sections.filter((section) => section.id !== favoritesSection.id),
+      ...(createdTargetSection ? [targetSection] : []),
+    ],
     items: kept,
     favorites: [...normalizeFavoriteRefs(config.favorites), ...refs],
   };

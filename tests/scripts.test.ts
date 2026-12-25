@@ -1,8 +1,14 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { discoverScriptCommands, inspectScriptCommand, parseScriptMetadata } from "../src/discovery/scripts";
+import {
+  discoverScriptCommands,
+  discoverScriptCommandsInRoots,
+  inspectScriptCommand,
+  parseScriptMetadata,
+} from "../src/discovery/scripts";
+import { configuredScriptRoots } from "../src/discovery/paths";
 
 const temporaryDirectories: string[] = [];
 
@@ -62,6 +68,7 @@ describe("script metadata parsing", () => {
     );
     expect(parseScriptMetadata("# @raycast.schemaVersion 1\n# @raycast.mode silent").ok).toBe(false);
     expect(parseScriptMetadata("# @raycast.schemaVersion 1\n# @raycast.title X\n# @raycast.mode loud").ok).toBe(false);
+    expect(parseScriptMetadata("# @raycast.schemaVersion 1\n# @raycast.title X\n# @raycast.mode inline").ok).toBe(true);
   });
 });
 
@@ -108,6 +115,14 @@ describe("script inspection", () => {
 });
 
 describe("script discovery", () => {
+  it("accepts absolute and ~/ roots, deduplicates them, and retains the legacy default", () => {
+    expect(configuredScriptRoots("~/Scripts, /tmp/scripts\n~/Scripts")).toEqual([
+      join(homedir(), "Scripts"),
+      "/tmp/scripts",
+    ]);
+    expect(configuredScriptRoots()).toEqual([join(homedir(), ".config", "raycast", "scripts")]);
+  });
+
   it("scans nested executable scripts and flags duplicate slugs", async () => {
     const root = await temporaryDirectory();
     await mkdir(join(root, "zen"));
@@ -134,6 +149,33 @@ describe("script discovery", () => {
 
     const missing = await discoverScriptCommands(join(root, "missing"));
     expect(missing.scripts).toEqual([]);
-    expect(missing.warnings).toEqual([]);
+    expect(missing.warnings[0]).toContain("Script directory is unavailable");
+  });
+
+  it("scans several roots, removes overlap duplicates and flags cross-root slug conflicts", async () => {
+    const root = await temporaryDirectory();
+    const nested = join(root, "nested");
+    await mkdir(nested);
+    const shared = join(nested, "shared.sh");
+    await writeScript(shared);
+    await writeScript(join(root, "other.sh"), ZEN_SCRIPT.replace("Zen Personal", "Same Title"));
+    await writeScript(join(nested, "same.sh"), ZEN_SCRIPT.replace("Zen Personal", "Same Title"));
+
+    const result = await discoverScriptCommandsInRoots([root, nested]);
+    const sharedRealPath = await realpath(shared);
+    expect(result.scripts.filter((script) => script.path === sharedRealPath)).toHaveLength(1);
+    expect(result.scripts).toHaveLength(3);
+    expect(result.scripts.filter((script) => script.duplicateSlug)).toHaveLength(2);
+    expect(result.warnings.some((warning) => warning.includes("ambiguous"))).toBe(true);
+  });
+
+  it("discovers root-level and nested files in separate configured directories", async () => {
+    const first = await temporaryDirectory();
+    const second = await temporaryDirectory();
+    await mkdir(join(second, "nested"));
+    await writeScript(join(first, "root.sh"));
+    await writeScript(join(second, "nested", "nested.sh"), ZEN_SCRIPT.replace("Zen Personal", "Nested Task"));
+    const result = await discoverScriptCommandsInRoots([first, second]);
+    expect(result.scripts.map((script) => script.commandSlug).sort()).toEqual(["nested-task", "zen-personal"]);
   });
 });

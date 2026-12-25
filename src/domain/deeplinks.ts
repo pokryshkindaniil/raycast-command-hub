@@ -31,10 +31,47 @@ export function buildExtensionDeeplink(
 export function buildScriptCommandDeeplink(commandSlug: string, options: DeeplinkOptions = {}): string {
   const prefix = schemePrefix(options.scheme);
   const slug = encodeURIComponent(commandSlug);
-  if (raycastMajorVersion(options.raycastVersion) >= 2) {
-    return `${prefix}extensions/raycast/script-commands/${slug}`;
-  }
   return `${prefix}script-commands/${slug}`;
+}
+
+/** Rebuilds legacy/stale script links for the current Raycast while retaining same-command arguments. */
+export function resolveScriptCommandDeeplink(
+  commandSlug: string,
+  savedDeeplink: string | undefined,
+  options: DeeplinkOptions = {},
+): string {
+  const canonical = buildScriptCommandDeeplink(commandSlug, options);
+  if (!savedDeeplink?.trim()) return canonical;
+  try {
+    const saved = new URL(savedDeeplink.trim());
+    const savedSlug = decodeURIComponent(saved.pathname.split("/").filter(Boolean).at(-1) ?? "");
+    if (isScriptCommandDeeplink(saved.toString()) && savedSlug === commandSlug) {
+      if (!options.raycastVersion && !options.scheme) return saved.toString();
+      const refreshed = new URL(canonical);
+      refreshed.search = saved.search;
+      refreshed.hash = saved.hash;
+      return refreshed.toString();
+    }
+  } catch {
+    // Invalid or unrelated saved links are replaced by the command's current canonical link.
+  }
+  return canonical;
+}
+
+function hasCommandArguments(canonical: string, candidate: string | undefined): boolean {
+  if (!candidate?.trim()) return false;
+  try {
+    const expected = new URL(canonical);
+    const saved = new URL(candidate.trim());
+    return (
+      saved.protocol === expected.protocol &&
+      saved.hostname === expected.hostname &&
+      saved.pathname === expected.pathname &&
+      (saved.search.length > 0 || saved.hash.length > 0)
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function isRaycastDeeplink(value: string): boolean {
@@ -102,12 +139,13 @@ export function resolveItemTarget(item: HubItem, options: DeeplinkOptions = {}):
     case "file":
       return item.target.path;
     case "script-command": {
-      if (item.target.deeplink?.trim()) return item.target.deeplink.trim();
-      return buildScriptCommandDeeplink(item.target.commandSlug, options);
+      return resolveScriptCommandDeeplink(item.target.commandSlug, item.target.deeplink, options);
     }
     case "raycast-command": {
       const { ownerOrAuthor, extensionName, commandName, deeplink } = item.target;
       if (ownerOrAuthor && extensionName && commandName) {
+        const canonical = buildExtensionDeeplink(ownerOrAuthor, extensionName, commandName, options.scheme);
+        if (hasCommandArguments(canonical, deeplink)) return deeplink!.trim();
         return buildExtensionDeeplink(ownerOrAuthor, extensionName, commandName, options.scheme);
       }
       if (deeplink?.trim()) return deeplink.trim();

@@ -1,22 +1,24 @@
-import { closeMainWindow, environment, open, showInFinder } from "@raycast/api";
+import { closeMainWindow, environment, launchCommand, LaunchType, open, showInFinder } from "@raycast/api";
+import { createDeeplink, DeeplinkType } from "@raycast/utils";
 import type {
   Catalog,
   DiscoveredApplication,
   DiscoveredRaycastCommand,
   DiscoveredScriptCommand,
 } from "../domain/catalog";
-import { findCommand } from "../domain/catalog";
+import { findCommand, findScriptForItem } from "../domain/catalog";
 import { getItemAvailability, isLaunchable } from "../domain/availability";
-import { buildExtensionDeeplink, buildScriptCommandDeeplink, resolveItemTarget } from "../domain/deeplinks";
+import { buildExtensionDeeplink, resolveItemTarget, resolveScriptCommandDeeplink } from "../domain/deeplinks";
 import type { HubItem } from "../domain/types";
 
 export interface LaunchApi {
   closeMainWindow: typeof closeMainWindow;
   open: typeof open;
   showInFinder: typeof showInFinder;
+  launchCommand: typeof launchCommand;
 }
 
-const DEFAULT_LAUNCH_API: LaunchApi = { closeMainWindow, open, showInFinder };
+const DEFAULT_LAUNCH_API: LaunchApi = { closeMainWindow, open, showInFinder, launchCommand };
 
 function resolveApplicationPath(item: Extract<HubItem, { type: "application" }>, catalog: Catalog): string {
   const bundleId = item.target.bundleId?.toLocaleLowerCase();
@@ -30,9 +32,14 @@ export function catalogEntryLaunchTarget(
   entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand,
 ): string {
   if ("commandSlug" in entry) {
-    return buildScriptCommandDeeplink(entry.commandSlug, {
-      raycastVersion: environment.raycastVersion,
-      scheme: process.env.RAYCAST_SCHEME,
+    if (entry.duplicateSlug) {
+      throw new Error(
+        `Cannot launch “${entry.title}”: more than one discovered script uses the “${entry.commandSlug}” Raycast slug.`,
+      );
+    }
+    return createDeeplink({
+      type: DeeplinkType.ScriptCommand,
+      command: entry.commandSlug,
     });
   }
   if ("extensionName" in entry) {
@@ -50,6 +57,15 @@ export async function openCatalogEntry(
   entry: DiscoveredApplication | DiscoveredRaycastCommand | DiscoveredScriptCommand,
   api: LaunchApi = DEFAULT_LAUNCH_API,
 ): Promise<void> {
+  if ("extensionName" in entry) {
+    await api.launchCommand({
+      name: entry.commandName,
+      type: LaunchType.UserInitiated,
+      extensionName: entry.extensionName,
+      ownerOrAuthorName: entry.ownerOrAuthor,
+    });
+    return;
+  }
   const target = catalogEntryLaunchTarget(entry);
   try {
     await api.closeMainWindow({ clearRootSearch: true });
@@ -69,7 +85,7 @@ export function catalogEntryRevealTarget(
 
 /**
  * Launches an item through a supported mechanism only:
- * applications/files/URLs via open(), Raycast commands via a deeplink.
+ * applications/files/URLs via open(), and known Raycast commands via launchCommand.
  * No shell commands are constructed or executed by this extension.
  */
 export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi = DEFAULT_LAUNCH_API): Promise<void> {
@@ -87,7 +103,27 @@ export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi
       const { ownerOrAuthor, extensionName, commandName } = item.target;
       if (ownerOrAuthor && extensionName && commandName) {
         const command = findCommand(catalog, ownerOrAuthor, extensionName, commandName);
-        if (!command) throw new Error("The command is not present in the installed extension manifests.");
+        const canonicalLink = buildExtensionDeeplink(
+          ownerOrAuthor,
+          extensionName,
+          commandName,
+          process.env.RAYCAST_SCHEME,
+        );
+        const resolvedLink = resolveItemTarget(item, {
+          raycastVersion: environment.raycastVersion,
+          scheme: process.env.RAYCAST_SCHEME,
+        });
+        if (command && resolvedLink === canonicalLink) {
+          await api.launchCommand({
+            name: command.commandName,
+            type: LaunchType.UserInitiated,
+            extensionName: command.extensionName,
+            ownerOrAuthorName: command.ownerOrAuthor,
+          });
+          return;
+        }
+        target = resolvedLink;
+        break;
       }
       target = resolveItemTarget(item, {
         raycastVersion: environment.raycastVersion,
@@ -95,7 +131,26 @@ export async function launchItem(item: HubItem, catalog: Catalog, api: LaunchApi
       });
       break;
     }
-    case "script-command":
+    case "script-command": {
+      const script = findScriptForItem(item, catalog);
+      if (script?.duplicateSlug) {
+        throw new Error(
+          `Cannot launch “${item.title}”: the Raycast slug “${script.commandSlug}” is ambiguous across discovered scripts.`,
+        );
+      }
+      target = script
+        ? item.target.deeplink
+          ? resolveScriptCommandDeeplink(script.commandSlug, item.target.deeplink, {
+              raycastVersion: environment.raycastVersion,
+              scheme: process.env.RAYCAST_SCHEME,
+            })
+          : createDeeplink({ type: DeeplinkType.ScriptCommand, command: script.commandSlug })
+        : resolveItemTarget(item, {
+            raycastVersion: environment.raycastVersion,
+            scheme: process.env.RAYCAST_SCHEME,
+          });
+      break;
+    }
     case "url":
     case "file":
       target = resolveItemTarget(item, {

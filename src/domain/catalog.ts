@@ -67,6 +67,26 @@ export function findCommand(
   );
 }
 
+/** Returns a script only when its Raycast slug identifies one local file. */
+export function findUniqueScriptBySlug(catalog: Catalog, commandSlug: string): DiscoveredScriptCommand | undefined {
+  const matches = catalog.scripts.filter((script) => script.commandSlug === commandSlug);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function findScriptForItem(
+  item: Extract<HubItem, { type: "script-command" }>,
+  catalog: Catalog,
+): DiscoveredScriptCommand | undefined {
+  const exact = catalog.scripts.find((script) => script.path === item.target.path);
+  if (exact) return exact;
+  const bySlug = findUniqueScriptBySlug(catalog, item.target.commandSlug);
+  if (bySlug) return bySlug;
+  const fileName = item.target.path.split(/[\\/]/).filter(Boolean).at(-1);
+  if (!fileName) return undefined;
+  const byFileName = catalog.scripts.filter((script) => script.path.split(/[\\/]/).filter(Boolean).at(-1) === fileName);
+  return byFileName.length === 1 ? byFileName[0] : undefined;
+}
+
 export function findApplication(catalog: Catalog, bundleIdOrPath: string): DiscoveredApplication | undefined {
   const bundleId = bundleIdOrPath.toLocaleLowerCase();
   return catalog.applications.find(
@@ -92,7 +112,10 @@ export function itemTargetKey(item: HubItem): string {
     case "application":
       return item.target.bundleId ? `bundle:${item.target.bundleId.toLocaleLowerCase()}` : `path:${item.target.path}`;
     case "raycast-command":
-      return `${item.target.ownerOrAuthor?.toLocaleLowerCase() ?? ""}/${item.target.extensionName?.toLocaleLowerCase() ?? ""}/${item.target.commandName?.toLocaleLowerCase() ?? ""}`;
+      if (item.target.ownerOrAuthor && item.target.extensionName && item.target.commandName) {
+        return `${item.target.ownerOrAuthor.toLocaleLowerCase()}/${item.target.extensionName.toLocaleLowerCase()}/${item.target.commandName.toLocaleLowerCase()}`;
+      }
+      return `deeplink:${item.target.deeplink?.trim() ?? ""}`;
     case "script-command":
       return `path:${item.target.path}`;
     case "url":

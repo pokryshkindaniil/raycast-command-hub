@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { ICON_OPTIONS, catalogEntryIcon, resolveItemIcon, sectionIcon } from "../src/ui/icons";
-import { findCommand } from "../src/domain/catalog";
 import type { Catalog, DiscoveredApplication, DiscoveredRaycastCommand } from "../src/domain/catalog";
 import type { HubItem } from "../src/domain/types";
 
@@ -95,7 +94,6 @@ describe("item icon resolution", () => {
 
   it("renders catalog application entries as file icons", () => {
     const application: DiscoveredApplication = { name: "App", path: EXISTING_PATH, bundleId: "com.example.app" };
-    const catalog: Catalog = { applications: [application], commands: [], scripts: [], warnings: [], scannedAt: NOW };
     const resolved = catalogEntryIcon(application);
     expect(resolved).toEqual({ fileIcon: EXISTING_PATH });
     expect((resolved as { source?: unknown }).source).toBeUndefined();

@@ -87,7 +87,7 @@ describe("item availability", () => {
       type: "script-command",
       target: { path: "/Users/test/file.txt", commandSlug: "test" },
     } as HubItem;
-    expect(getItemAvailability(script, catalog, exists).state).toBe("installed");
+    expect(getItemAvailability(script, catalog, exists).state).toBe("unverified");
 
     const file: HubItem = {
       ...makeUrlItem({ id: "file" }),
@@ -97,5 +97,40 @@ describe("item availability", () => {
     expect(getItemAvailability(file, catalog, exists).state).toBe("available");
 
     expect(getItemAvailability(makeUrlItem(), catalog, exists).state).toBe("available");
+  });
+
+  it("recognizes a moved script by unique slug without claiming Raycast registration", () => {
+    const script: HubItem = {
+      ...makeUrlItem({ id: "script" }),
+      type: "script-command",
+      target: { path: "/old/zen.sh", commandSlug: "zen-personal" },
+    };
+    const movedCatalog: Catalog = {
+      ...emptyCatalog(),
+      scripts: [
+        {
+          id: "/new/zen.sh",
+          path: "/new/zen.sh",
+          title: "Zen Personal",
+          description: "",
+          mode: "silent",
+          commandSlug: "zen-personal",
+          duplicateSlug: false,
+        },
+      ],
+    };
+    const availability = getItemAvailability(script, movedCatalog, () => false);
+    expect(availability.state).toBe("unverified");
+    expect(availability.label).toContain("Moved script");
+    expect(availability.message).toContain("cannot be confirmed");
+  });
+
+  it("marks a deleted script without a saved deeplink as missing", () => {
+    const script: HubItem = {
+      ...makeUrlItem({ id: "script" }),
+      type: "script-command",
+      target: { path: "/gone.sh", commandSlug: "gone" },
+    };
+    expect(getItemAvailability(script, catalog, () => false).state).toBe("missing");
   });
 });

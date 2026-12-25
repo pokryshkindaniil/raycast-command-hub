@@ -10,6 +10,7 @@ import type {
 import { uncategorizedCatalogKeys } from "../domain/favorites";
 import type { HubConfig, ItemType } from "../domain/types";
 import { catalogEntryIcon } from "./icons";
+import { catalogEntryLaunchTarget } from "../launch/open-item";
 import { showError } from "./toast";
 
 const CATALOG_KINDS: readonly { value: ItemType | "uncategorized"; title: string; icon: Icon }[] = [
@@ -44,7 +45,7 @@ function entryTitle(entry: CatalogEntry): string {
 
 function entrySubtitle(entry: CatalogEntry): string {
   if ("extensionTitle" in entry) return entry.extensionTitle;
-  if ("packageName" in entry) return entry.packageName ?? "Script Command";
+  if ("commandSlug" in entry) return `${entry.packageName ?? "Script Command"} · Raycast registration unverified`;
   return "Application";
 }
 
@@ -182,7 +183,7 @@ export function BrowseCatalog({
                 <Action.CopyToClipboard
                   title="Copy Launch Link"
                   icon={Icon.Link}
-                  content={entryPath(entry) ?? entryKind(entry)}
+                  content={catalogEntryLaunchTarget(entry)}
                 />
               </ActionPanel>
             }

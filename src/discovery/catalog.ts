@@ -2,12 +2,13 @@ import { environment } from "@raycast/api";
 import type { Catalog } from "../domain/catalog";
 import { discoverApplications } from "./applications";
 import { discoverExtensions } from "./extensions";
-import { defaultExtensionsRoot, defaultScriptsRoot } from "./paths";
-import { discoverScriptCommands } from "./scripts";
+import { defaultExtensionsRoot, defaultScriptsRoot, configuredScriptRoots } from "./paths";
+import { discoverScriptCommandsInRoots } from "./scripts";
 
 export interface CatalogDiscoveryOptions {
   extensionsRoot?: string;
   scriptsRoot?: string;
+  scriptsRoots?: readonly string[];
   excludeExtensionNames?: readonly string[];
 }
 
@@ -25,7 +26,9 @@ export async function discoverCatalog(options: CatalogDiscoveryOptions = {}): Pr
     discoverExtensions(options.extensionsRoot ?? defaultExtensionsRoot(), {
       excludeExtensionNames: [...(options.excludeExtensionNames ?? []), environment.extensionName],
     }),
-    discoverScriptCommands(options.scriptsRoot ?? defaultScriptsRoot()),
+    discoverScriptCommandsInRoots(
+      options.scriptsRoots ?? configuredScriptRoots(options.scriptsRoot ?? defaultScriptsRoot()),
+    ),
   ]);
 
   const warnings: string[] = [];

@@ -5,6 +5,9 @@
 
 export type ImageLike = string | { source?: string; fileIcon?: string };
 
+// The Raycast API exposes Image.ImageLike as a namespace type. Keep this
+// runtime stub structurally compatible without changing production code.
+// eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace Image {
   export type ImageLike = string | { source?: string; fileIcon?: string };
 }
@@ -18,6 +21,7 @@ export const Icon = {
   Calendar: "calendar",
   Camera: "camera",
   Chip: "chip",
+  CheckCircle: "check-circle",
   Clock: "clock",
   Cloud: "cloud",
   Code: "code",
@@ -25,6 +29,7 @@ export const Icon = {
   ComputerChip: "computer-chip",
   Desktop: "desktop",
   Document: "document",
+  ExclamationMark: "important",
   Download: "download",
   Envelope: "envelope",
   Finder: "finder",
@@ -60,7 +65,7 @@ export const Icon = {
 
 export const Action = {};
 export const ActionPanel = {};
-export const Alert = {};
+export const Alert = { ActionStyle: { Regular: "regular", Destructive: "destructive" } };
 export const Clipboard = {};
 export const Form = {};
 export const Keyboard = {};
@@ -68,6 +73,8 @@ export const List = {};
 export const showInFinder = () => Promise.resolve();
 export const confirmAlert = () => Promise.resolve(true);
 export const open = () => Promise.resolve();
+export const launchCommand = () => Promise.resolve();
+export const LaunchType = { UserInitiated: "userInitiated", Background: "background" } as const;
 export const showToast = () => Promise.resolve();
 export const environment = { raycastVersion: "2.15.0", extensionName: "command-hub" };
 
